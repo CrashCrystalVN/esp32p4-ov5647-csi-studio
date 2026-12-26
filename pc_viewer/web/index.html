@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OV5647 Studio — Guition ESP32-P4</title>
+  <style>
+    :root {
+      --bg: #0a0e16;
+      --surface: #121824;
+      --surface-2: #182132;
+      --surface-3: #202b40;
+      --border: #26334d;
+      --text: #e6edf7;
+      --text-dim: #8d9bb3;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+      transition: all 0.2s;
+    }
+    .brand-dot.ok {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .status-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .pill.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.1); }
+    .pill.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.1); }
+    .pill.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.1); }
+    .pill.info { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12); }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #0e1420;
+      border-top: 1px solid var(--border);
+    }
+    .seg-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+    .seg-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .seg-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    button.seg-btn {
+      justify-content: center;
+      text-align: center;
+      padding: 7px 8px;
+      font-size: 12.5px;
+      background: var(--surface-2);
+    }
+    button.seg-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25) inset;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(350px, 440px);
+      gap: 16px;
+      padding: 16px 20px;
+      max-width: 1680px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* Left Column: Live Viewer */
+    .viewer-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.06s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover:not(:disabled) {
+      background: #283652;
+      border-color: #3b4f75;
+    }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #bae6fd;
+    }
+    button.primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: #0ea5e9; }
+    button.success {
+      background: #16a34a;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    button.success:hover:not(:disabled) { background: #15803d; }
+    button.danger {
+      background: #b91c1c;
+      border-color: #ef4444;
+      color: #fff;
+    }
+    button.danger:hover:not(:disabled) { background: #991b1b; }
+    button.sm { padding: 5px 9px; font-size: 12px; }
+
+    .stage-wrap {
+      position: relative;
+      background: #05070b;
+      min-height: 460px;
+      height: calc(100vh - 260px);
+      max-height: 820px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+    .stage-wrap.mode-1to1 {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    .stage-inner {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    .stage-wrap.mode-1to1 .stage-inner {
+      max-width: none;
+      max-height: none;
+      margin: auto;
+    }
+
+    #streamImg {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 264px);
+      object-fit: contain;
+      background: #000;
+      user-select: none;
+    }
+    .stage-wrap.mode-1to1 #streamImg {
+      max-width: none;
+      max-height: none;
+      width: auto;
+      height: auto;
+    }
+    .stage-wrap:fullscreen {
+      max-height: none;
+      height: 100vh;
+      width: 100vw;
+      background: #000;
+    }
+    .stage-wrap:fullscreen #streamImg {
+      max-height: 100vh;
+    }
+
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+    .grid-overlay.show { display: block; }
+
+    .stage-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, #111827 0%, #05070b 75%);
+    }
+    .stage-placeholder.hidden { display: none; }
+
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Right Column: Controls */
+    .ctrl-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #93c5fd;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, input[type="text"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus { border-color: var(--accent); }
+    select { flex: 1; min-width: 150px; }
+
+    .control-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ctrl-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(24, 33, 50, 0.55);
+      border: 1px solid rgba(38, 51, 77, 0.7);
+    }
+    .ctrl-item.unsupported {
+      opacity: 0.45;
+    }
+    .ctrl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ctrl-label {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .ctrl-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+    }
+    .badge-unsup {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--text-dim);
+      font-family: sans-serif;
+    }
+    .ctrl-range-hint {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 2px 0;
+    }
+
+    /* Toggle Switch */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      background: rgba(24, 33, 50, 0.55);
+      border: 1px solid rgba(38, 51, 77, 0.7);
+    }
+    .switch-row.unsupported { opacity: 0.45; }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider-sw::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider-sw { background: var(--accent); }
+    .switch input:checked + .slider-sw::before { transform: translateX(20px); }
+    .switch input:disabled + .slider-sw { cursor: not-allowed; }
+
+    /* Log panel */
+    .log-box {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      height: 150px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-word; }
+    .log-time { color: #64748b; margin-right: 6px; }
+    .log-ok { color: #86efac; }
+    .log-warn { color: #fcd34d; }
+    .log-error { color: #fca5a5; }
+    .log-info { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span id="topDot" class="brand-dot"></span>
+      <div>
+        <div>OV5647 CSI Studio <span class="brand-sub">• Guition ESP32-P4</span></div>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="pillConn" class="pill err">COM: Chưa kết nối</span>
+      <span id="pillCam" class="pill">Camera: --</span>
+      <span id="pillStream" class="pill">Stream: Tắt</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Cột trái: Khung xem trực tiếp -->
+    <section class="viewer-col">
+      <div class="card">
+        <div class="viewer-toolbar">
+          <div class="btn-group">
+            <button id="btnStreamToggle" class="success" onclick="toggleStream()">▶ Bắt đầu Stream</button>
+            <button id="btnSnapshot" onclick="takeSnapshot()">📷 Chụp ảnh</button>
+          </div>
+          <div class="btn-group">
+            <button id="btnZoomFit" class="sm active" onclick="setZoomMode('fit')">Vừa khung</button>
+            <button id="btnZoom1to1" class="sm" onclick="setZoomMode('1to1')">1:1</button>
+            <button id="btnFullscreen" class="sm" onclick="toggleFullscreen()">⛶ Toàn màn hình</button>
+            <button id="btnGrid" class="sm" onclick="cycleGrid()">⊞ Lưới: Tắt</button>
+          </div>
+        </div>
+
+        <div id="stageWrap" class="stage-wrap">
+          <div class="stage-inner">
+            <img id="streamImg" alt="OV5647 Live Stream" />
+            <svg id="gridSvg" class="grid-overlay" viewBox="0 0 300 300" preserveAspectRatio="none">
+              <!-- Rule of thirds -->
+              <g id="gridThirds" stroke="rgba(56, 189, 248, 0.45)" stroke-width="1" stroke-dasharray="4 4">
+                <line x1="100" y1="0" x2="100" y2="300" />
+                <line x1="200" y1="0" x2="200" y2="300" />
+                <line x1="0" y1="100" x2="300" y2="100" />
+                <line x1="0" y1="200" x2="300" y2="200" />
+              </g>
+              <!-- Crosshair -->
+              <g id="gridCrosshair" stroke="rgba(34, 197, 94, 0.65)" stroke-width="1.2" style="display:none">
+                <line x1="150" y1="0" x2="150" y2="300" />
+                <line x1="0" y1="150" x2="300" y2="150" />
+                <circle cx="150" cy="150" r="18" fill="none" />
+              </g>
+            </svg>
+          </div>
+
+          <div id="stagePlaceholder" class="stage-placeholder">
+            <div style="font-size: 32px;">📷</div>
+            <div id="placeholderTitle" style="font-weight: 700; font-size: 15px; color: var(--text);">Chưa phát luồng video</div>
+            <div id="placeholderSub" style="font-size: 13px; max-width: 380px;">Nhấn <b>Bắt đầu Stream</b> để nhận ảnh JPEG thời gian thực từ OV5647 qua USB Serial.</div>
+          </div>
+        </div>
+
+        <div class="telemetry-strip">
+          <div class="status-pills">
+            <span id="badgeTransport" class="pill">Transport: --</span>
+            <span id="badgeIpa" class="pill">IPA: --</span>
+          </div>
+          <div class="status-pills">
+            <span id="badgePixFmt" class="pill">Format: --</span>
+          </div>
+        </div>
+
+        <div class="metrics-bar">
+          <div class="metric">
+            <div class="metric-label">Cảm biến &amp; Phân giải</div>
+            <div id="mSensor" class="metric-val">--</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">FPS Thực tế (PC)</div>
+            <div id="mFps" class="metric-val">0.0 fps</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Nén HW JPEG</div>
+            <div id="mEncodeMs" class="metric-val">-- ms</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Kích thước Frame</div>
+            <div id="mFrameKb" class="metric-val">-- KB</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Băng thông Serial</div>
+            <div id="mKbps" class="metric-val">0.0 KB/s</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">RAM / PSRAM Trống</div>
+            <div id="mMem" class="metric-val">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khung Nhật ký -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Nhật ký &amp; Trạng thái ESP32-P4</span>
+          <span id="mFramesCount" style="font-family: var(--mono); font-size: 11px; color: var(--text-dim);">Frames: 0</span>
+        </div>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </section>
+
+    <!-- Cột phải: Bảng cấu hình -->
+    <aside class="ctrl-col">
+      <!-- Chế độ Hình ảnh (Auto Đẹp) & Pixel Format -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Chế độ Hình ảnh (Auto Đẹp)</span>
+          <span id="badgeModeShort" class="pill info" style="padding: 2px 8px; font-size: 11px;">Auto Đẹp</span>
+        </div>
+        <div class="seg-grid" id="imageModeGrid" style="margin-bottom: 10px;">
+          <button class="seg-btn" data-mode="1" onclick="setImageMode(1)">✨ Auto Đẹp</button>
+          <button class="seg-btn" data-mode="2" onclick="setImageMode(2)">🎨 Sống động</button>
+          <button class="seg-btn" data-mode="3" onclick="setImageMode(3)">🌙 Thiếu sáng</button>
+          <button class="seg-btn" data-mode="0" onclick="setImageMode(0)">🎛 Thủ công</button>
+        </div>
+        <div class="seg-label">Độ phân giải (Resolution)</div>
+        <div class="seg-grid-3" id="resGrid" style="margin-bottom: 10px;">
+          <button class="seg-btn" data-res="1280x960" onclick="setResolution('1280x960')"><div><div><b>1280×960</b></div><div style="font-size:10.5px;color:var(--text-dim);">RAW10 4:3 · Ít noise</div></div></button>
+          <button class="seg-btn" data-res="1920x1080" onclick="setResolution('1920x1080')"><div><div><b>1920×1080</b></div><div style="font-size:10.5px;color:var(--text-dim);">Full HD RAW10</div></div></button>
+          <button class="seg-btn" data-res="800x800" onclick="setResolution('800x800')"><div><div><b>800×800</b></div><div style="font-size:10.5px;color:var(--text-dim);">50 FPS</div></div></button>
+        </div>
+        <div class="seg-label">Định dạng màu (Pixel Format)</div>
+        <div class="seg-grid-3" id="pixFmtGrid">
+          <button class="seg-btn" data-fmt="UYVY" onclick="setPixelFormat('UYVY')">YUV422 (Mặc định)</button>
+          <button class="seg-btn" data-fmt="RGB888" onclick="setPixelFormat('RGB888')">RGB888</button>
+          <button class="seg-btn" data-fmt="RGB565" onclick="setPixelFormat('RGB565')">RGB565</button>
+        </div>
+      </div>
+
+      <!-- Kết nối COM -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Kết nối COM &amp; Phần cứng</span>
+          <button class="sm" onclick="refreshPorts()">⟳ Quét lại</button>
+        </div>
+        <div class="row" style="margin-bottom: 8px;">
+          <select id="portSelect"></select>
+        </div>
+        <div class="row">
+          <button id="btnConnect" class="primary sm" onclick="connectPort()">Kết nối</button>
+          <button id="btnDisconnect" class="sm" onclick="disconnectPort()">Ngắt kết nối</button>
+          <button id="btnReinit" class="sm" onclick="reinitCam()">↺ Re-init Camera</button>
+        </div>
+      </div>
+
+      <!-- Stream & Mã hóa -->
+      <div class="panel">
+        <div class="panel-title"><span>Stream &amp; Mã hóa JPEG</span></div>
+        <div id="groupStream" class="control-list"></div>
+      </div>
+
+      <!-- Cảm biến OV5647 -->
+      <div class="panel">
+        <div class="panel-title"><span>Cảm biến OV5647</span></div>
+        <div id="groupSensor" class="control-list"></div>
+      </div>
+
+      <!-- Xử lý hình ảnh ISP -->
+      <div class="panel">
+        <div class="panel-title"><span>Xử lý hình ảnh ISP</span></div>
+        <div id="groupIsp" class="control-list"></div>
+      </div>
+
+      <!-- Preset & Mặc định -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Preset trên PC &amp; Mặc định</span>
+          <button class="sm danger" onclick="resetDefaults()">Khôi phục mặc định</button>
+        </div>
+        <div class="row" style="margin-bottom: 8px;">
+          <input id="presetName" type="text" placeholder="Tên preset (vd: Sang_ro)..." style="flex:1;" />
+          <button class="primary sm" onclick="savePreset()">💾 Lưu Preset</button>
+        </div>
+        <div class="row">
+          <select id="presetSelect"></select>
+          <button class="sm" onclick="applyPreset()">Nạp Preset</button>
+          <button class="sm" onclick="deletePreset()">Xóa</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // Khai báo nhóm tham số ánh xạ từ firmware `params`
+    const STREAM_SCHEMA = [
+      { key: "jpeg_quality", label: "JPEG Quality", kind: "range", required: true },
+      { key: "fps_limit", label: "FPS Limit", kind: "range", required: true },
+      { key: "pixel_reverse", label: "Pixel Reverse (Đổi byte RGB565)", kind: "bool", required: true },
+    ];
+
+    const SENSOR_SCHEMA = [
+      { key: "exposure", label: "Exposure (AEC Target)", kind: "range", required: true },
+      { key: "ae_target", label: "AEC Level", kind: "range", required: false },
+      { key: "exposure_time", label: "Exposure Time", kind: "range", required: false },
+      { key: "gain", label: "Analog Gain", kind: "range", required: false },
+      { key: "ae_enable", label: "Auto Exposure (AEC)", kind: "range", required: false },
+      { key: "vflip", label: "Lật dọc (VFlip)", kind: "bool", required: true },
+      { key: "hflip", label: "Lật ngang (HFlip)", kind: "bool", required: true },
+      { key: "test_pattern", label: "Test Pattern (Ảnh sọc màu test)", kind: "bool", required: true },
+    ];
+
+    const ISP_SCHEMA = [
+      { key: "denoise", label: "Khử nhiễu (Denoise BF)", kind: "range", required: true },
+      { key: "sharpen", label: "Độ nét (Sharpen)", kind: "range", required: true },
+      { key: "brightness", label: "Brightness", kind: "range", required: true },
+      { key: "contrast", label: "Contrast", kind: "range", required: true },
+      { key: "saturation", label: "Saturation", kind: "range", required: true },
+      { key: "hue", label: "Hue", kind: "range", required: true },
+      { key: "red_balance", label: "Red Balance", kind: "range", required: true },
+      { key: "blue_balance", label: "Blue Balance", kind: "range", required: true },
+      { key: "awb", label: "Auto White Balance (AWB)", kind: "bool", required: false },
+      { key: "sharpness", label: "Sharpness", kind: "range", required: false },
+      { key: "gamma", label: "Gamma", kind: "range", required: false },
+    ];
+
+    let appState = null;
+    let presetsData = {};
+    let gridMode = 0; // 0: off, 1: thirds, 2: crosshair
+    let zoomMode = "fit";
+    let streamAttached = false;
+    let lastLogSeq = 0;
+    const debounceTimers = {};
+    const activeDragKeys = new Set();
+    const uiLogs = [];
+
+    function appendLocalLog(level, msg) {
+      const now = new Date().toTimeString().slice(0, 8);
+      uiLogs.push({ seq: 0, time: now, level, message: msg });
+      if (uiLogs.length > 80) uiLogs.shift();
+      renderLogs();
+    }
+
+    async function apiGet(url) {
+      const res = await fetch(url, { cache: "no-store" });
+      return res.json();
+    }
+
+    async function apiPost(url, body = {}) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    }
+
+    function formatBytesMB(bytes) {
+      if (bytes == null) return "--";
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      return Math.round(bytes / 1024) + " KB";
+    }
+
+    function renderControlGroup(containerId, schema, paramsObj, connected) {
+      const container = document.getElementById(containerId);
+      const existingInputs = container.querySelectorAll("[data-param-key]");
+      const pMap = paramsObj || {};
+
+      // Build signature to know whether DOM needs rebuild
+      const visibleItems = schema.filter((item) => {
+        const meta = pMap[item.key];
+        if (!item.required && (!meta || !meta.supported)) return false;
+        return true;
+      });
+
+      const sig = visibleItems.map((it) => {
+        const m = pMap[it.key] || {};
+        return `${it.key}:${Boolean(m.supported)}:${m.min ?? ""}:${m.max ?? ""}:${m.step ?? ""}:${m.type ?? ""}:${connected}`;
+      }).join("|");
+
+      if (container.dataset.sig !== sig) {
+        container.dataset.sig = sig;
+        container.innerHTML = "";
+        for (const item of visibleItems) {
+          const meta = pMap[item.key] || { supported: false, min: 0, max: 100, step: 1, default: 0, value: 0 };
+          const supported = Boolean(meta.supported);
+          const disabled = !connected || !supported;
+
+          const isBool = item.kind === "bool" && (meta.max === undefined || meta.max <= 1) && (meta.min === undefined || meta.min >= 0);
+
+          if (isBool) {
+            const row = document.createElement("div");
+            row.className = "switch-row" + (supported ? "" : " unsupported");
+            row.innerHTML = `
+              <div>
+                <div class="ctrl-label">${item.label}</div>
+                ${!supported ? '<span class="badge-unsup">Không hỗ trợ</span>' : ""}
+              </div>
+              <label class="switch">
+                <input type="checkbox" data-param-key="${item.key}" ${meta.value ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                <span class="slider-sw"></span>
+              </label>
+            `;
+            const chk = row.querySelector("input");
+            chk.addEventListener("change", () => {
+              sendParam(item.key, chk.checked ? 1 : 0);
+            });
+            container.appendChild(row);
+          } else {
+            const minV = meta.min ?? 0;
+            const maxV = meta.max ?? 100;
+            const stepV = meta.step ?? 1;
+            const defV = meta.default ?? minV;
+            const valV = meta.value ?? defV;
+
+            const box = document.createElement("div");
+            box.className = "ctrl-item" + (supported ? "" : " unsupported");
+            box.innerHTML = `
+              <div class="ctrl-head">
+                <span class="ctrl-label">${item.label}</span>
+                <span class="ctrl-meta">
+                  ${!supported ? '<span class="badge-unsup">Không hỗ trợ</span>' : `<span data-val-for="${item.key}">${valV}</span>`}
+                </span>
+              </div>
+              <input type="range" data-param-key="${item.key}" min="${minV}" max="${maxV}" step="${stepV}" value="${valV}" ${disabled ? "disabled" : ""} />
+              <div class="ctrl-range-hint">
+                <span>min: ${minV}</span>
+                <span>mặc định: ${defV}</span>
+                <span>max: ${maxV}</span>
+              </div>
+            `;
+            const rng = box.querySelector("input[type='range']");
+            const valSpan = box.querySelector(`[data-val-for="${item.key}"]`);
+
+            rng.addEventListener("pointerdown", () => activeDragKeys.add(item.key));
+            rng.addEventListener("pointerup", () => activeDragKeys.delete(item.key));
+            rng.addEventListener("pointercancel", () => activeDragKeys.delete(item.key));
+
+            rng.addEventListener("input", () => {
+              if (valSpan) valSpan.textContent = rng.value;
+              scheduleParamDebounced(item.key, Number(rng.value));
+            });
+            rng.addEventListener("change", () => {
+              activeDragKeys.delete(item.key);
+              if (valSpan) valSpan.textContent = rng.value;
+              clearTimeout(debounceTimers[item.key]);
+              sendParam(item.key, Number(rng.value));
+            });
+            container.appendChild(box);
+          }
+        }
+      } else {
+        // Update current values without destroying DOM (skip keys currently dragged)
+        for (const item of visibleItems) {
+          if (activeDragKeys.has(item.key)) continue;
+          const meta = pMap[item.key];
+          if (!meta) continue;
+          const el = container.querySelector(`[data-param-key="${item.key}"]`);
+          if (!el) continue;
+          if (el.type === "checkbox") {
+            el.checked = Boolean(meta.value);
+          } else {
+            el.value = meta.value;
+            const valSpan = container.querySelector(`[data-val-for="${item.key}"]`);
+            if (valSpan) valSpan.textContent = meta.value;
+          }
+        }
+      }
+    }
+
+    function scheduleParamDebounced(key, val) {
+      clearTimeout(debounceTimers[key]);
+      debounceTimers[key] = setTimeout(() => {
+        sendParam(key, val);
+      }, 95);
+    }
+
+    async function sendParam(key, val) {
+      try {
+        const res = await apiPost("/api/set", { param: key, value: val });
+        if (!res.ok) {
+          appendLocalLog("error", `Lỗi chỉnh ${key}: ${res.error || "thất bại"}`);
+        }
+      } catch (e) {
+        appendLocalLog("error", `Lỗi kết nối khi chỉnh ${key}: ${e.message}`);
+      }
+    }
+
+    function updateStreamElement(shouldStream) {
+      const img = document.getElementById("streamImg");
+      const ph = document.getElementById("stagePlaceholder");
+      if (shouldStream) {
+        if (!streamAttached) {
+          streamAttached = true;
+          img.src = "/stream.mjpg?t=" + Date.now();
+        }
+        ph.classList.add("hidden");
+      } else {
+        if (streamAttached) {
+          streamAttached = false;
+          img.removeAttribute("src");
+        }
+        ph.classList.remove("hidden");
+      }
+    }
+
+    function renderLogs(serverLogs) {
+      const box = document.getElementById("logBox");
+      const combined = [];
+      if (Array.isArray(serverLogs)) {
+        for (const l of serverLogs) combined.push(l);
+      }
+      for (const l of uiLogs) combined.push(l);
+
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 28;
+      box.innerHTML = combined.slice(-60).map((l) => {
+        const cls = l.level === "ok" ? "log-ok" : l.level === "error" ? "log-error" : l.level === "warn" ? "log-warn" : "log-info";
+        const esc = String(l.message).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+        return `<div class="log-line"><span class="log-time">[${l.time}]</span><span class="${cls}">${esc}</span></div>`;
+      }).join("");
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    function updateUI(status) {
+      appState = status;
+      const connected = Boolean(status.connected);
+      const camOk = Boolean(status.cam_ok);
+      const streaming = Boolean(status.stream);
+      const info = status.info || {};
+      const res = info.resolution || {};
+      const stats = info.stats || {};
+      const pc = status.pc_stats || {};
+
+      // Top pills
+      document.getElementById("topDot").className = "brand-dot" + (connected && camOk ? " ok" : "");
+      const pillConn = document.getElementById("pillConn");
+      pillConn.className = "pill " + (connected ? "ok" : "err");
+      pillConn.textContent = connected ? `COM: ${status.port}` : `COM: Ngắt (${status.port || "--"})`;
+
+      const pillCam = document.getElementById("pillCam");
+      pillCam.className = "pill " + (!connected ? "" : camOk ? "ok" : "err");
+      pillCam.textContent = !connected ? "Camera: --" : camOk ? `OV5647 ${res.width || "?"}×${res.height || "?"}` : "Camera: Lỗi";
+
+      const pillStream = document.getElementById("pillStream");
+      pillStream.className = "pill " + (streaming ? "ok" : "warn");
+      pillStream.textContent = streaming ? "Stream: Đang phát" : "Stream: Tạm dừng";
+
+      // Telemetry transport, IPA & pixel format badges
+      const transport = status.transport || info.transport || "none";
+      const ipaActive = Boolean(status.ipa_active ?? info.ipa_active);
+      const imageMode = Number(status.image_mode ?? info.image_mode ?? 1);
+      const pixelFormat = status.pixel_format || info.pixel_format || res.pixel_format || res.pix_fmt || "";
+
+      const bTrans = document.getElementById("badgeTransport");
+      if (!connected) {
+        bTrans.className = "pill";
+        bTrans.textContent = "Đường truyền: Chưa kết nối";
+      } else if (transport === "usb_otg_hs") {
+        bTrans.className = "pill ok";
+        bTrans.textContent = "USB OTG HS · 480 Mbps";
+      } else if (transport === "usb_jtag_fs") {
+        bTrans.className = "pill warn";
+        bTrans.textContent = "USB JTAG · 12 Mbps (Cắm cáp vào cổng USB OTG để đạt 50 FPS)";
+      } else {
+        bTrans.className = "pill";
+        bTrans.textContent = `Transport: ${transport}`;
+      }
+
+      const bIpa = document.getElementById("badgeIpa");
+      if (!connected || !camOk) {
+        bIpa.className = "pill";
+        bIpa.textContent = "IPA: --";
+      } else if (ipaActive && imageMode >= 1) {
+        bIpa.className = "pill info";
+        bIpa.textContent = "IPA Auto + AWB/AE";
+      } else if (ipaActive) {
+        bIpa.className = "pill";
+        bIpa.textContent = "IPA: Thủ công";
+      } else {
+        bIpa.className = "pill";
+        bIpa.textContent = "IPA: Không hoạt động";
+      }
+
+      const bFmt = document.getElementById("badgePixFmt");
+      bFmt.className = "pill " + (pixelFormat ? "info" : "");
+      bFmt.textContent = pixelFormat ? `Màu: ${pixelFormat}` : "Màu: --";
+
+      // Image Mode & Pixel Format buttons
+      const modeNames = { 0: "Thủ công", 1: "Auto Đẹp", 2: "Sống động", 3: "Thiếu sáng" };
+      document.getElementById("badgeModeShort").textContent = modeNames[imageMode] || "Auto Đẹp";
+      document.querySelectorAll("#imageModeGrid button").forEach((btn) => {
+        btn.disabled = !connected || !camOk;
+        btn.classList.toggle("active", Number(btn.dataset.mode) === imageMode);
+      });
+
+      const normFmt = pixelFormat.toUpperCase();
+      let activeFmtKey = "UYVY";
+      if (normFmt.includes("888") || normFmt === "RGB24" || normFmt === "RGB3") activeFmtKey = "RGB888";
+      else if (normFmt.includes("565") || normFmt === "RGBP") activeFmtKey = "RGB565";
+      document.querySelectorAll("#pixFmtGrid button").forEach((btn) => {
+        btn.disabled = !connected || !camOk;
+        btn.classList.toggle("active", btn.dataset.fmt === activeFmtKey);
+      });
+
+      const activeRes = (status.resolution_name || info.config?.resolution || res.name || (res.width && res.height ? `${res.width}x${res.height}` : "")).toLowerCase();
+      const supRes = Array.isArray(status.supported_resolutions) ? status.supported_resolutions.map((s) => String(s).toLowerCase()) : (Array.isArray(info.supported_resolutions) ? info.supported_resolutions.map((s) => String(s).toLowerCase()) : []);
+      document.querySelectorAll("#resGrid button").forEach((btn) => {
+        const rKey = btn.dataset.res;
+        const isSup = supRes.length === 0 || supRes.includes(rKey);
+        btn.disabled = !connected || !isSup;
+        btn.classList.toggle("active", rKey === activeRes);
+      });
+
+      // Stream toggle button
+      const btnStream = document.getElementById("btnStreamToggle");
+      btnStream.disabled = !connected || !camOk;
+      if (streaming) {
+        btnStream.className = "danger";
+        btnStream.textContent = "⏹ Dừng Stream";
+      } else {
+        btnStream.className = "success";
+        btnStream.textContent = "▶ Bắt đầu Stream";
+      }
+
+      document.getElementById("btnReinit").disabled = !connected;
+      document.getElementById("btnConnect").disabled = false;
+      document.getElementById("btnDisconnect").disabled = !connected;
+
+      // Placeholder message
+      const phTitle = document.getElementById("placeholderTitle");
+      const phSub = document.getElementById("placeholderSub");
+      if (!connected) {
+        phTitle.textContent = "Chưa kết nối cổng COM";
+        phSub.textContent = status.connect_error ? `Lỗi: ${status.connect_error}` : "Chọn cổng COM của ESP32-P4 bên phải và nhấn Kết nối.";
+      } else if (!camOk) {
+        phTitle.textContent = "Camera chưa sẵn sàng";
+        phSub.textContent = info.error || "Kiểm tra cáp FPC OV5647 và nhấn Re-init Camera.";
+      } else {
+        phTitle.textContent = "Stream đang tạm dừng";
+        phSub.innerHTML = 'Nhấn <b>Bắt đầu Stream</b> để xem ảnh trực tiếp từ OV5647.';
+      }
+
+      updateStreamElement(connected && camOk && streaming);
+
+      // Metrics bar
+      const fmtName = res.pix_fmt || "";
+      document.getElementById("mSensor").textContent = camOk
+        ? `OV5647 ${res.width || 0}×${res.height || 0}${fmtName ? " (" + fmtName + ")" : ""}`
+        : "--";
+      document.getElementById("mFps").textContent = `${(pc.fps ?? 0).toFixed(1)} fps`;
+      document.getElementById("mEncodeMs").textContent = stats.last_encode_us ? `${(stats.last_encode_us / 1000).toFixed(1)} ms` : "-- ms";
+      const fBytes = pc.frame_bytes || stats.last_jpeg_bytes || 0;
+      document.getElementById("mFrameKb").textContent = fBytes ? `${(fBytes / 1024).toFixed(1)} KB` : "-- KB";
+      document.getElementById("mKbps").textContent = `${(pc.kbps ?? 0).toFixed(1)} KB/s`;
+      document.getElementById("mMem").textContent = stats.free_heap != null
+        ? `${formatBytesMB(stats.free_heap)} / ${formatBytesMB(stats.free_psram)}`
+        : "--";
+      document.getElementById("mFramesCount").textContent = `Frames PC: ${pc.total_frames ?? 0} | ESP: ${stats.frames_sent ?? 0} (drop: ${stats.frames_dropped ?? 0})`;
+
+      // Controls
+      const params = info.params || {};
+      renderControlGroup("groupStream", STREAM_SCHEMA, params, connected);
+      renderControlGroup("groupSensor", SENSOR_SCHEMA, params, connected && camOk);
+      renderControlGroup("groupIsp", ISP_SCHEMA, params, connected && camOk);
+
+      renderLogs(status.logs);
+    }
+
+    async function refreshStatus() {
+      try {
+        const st = await apiGet("/api/status");
+        updateUI(st);
+      } catch (e) {
+        // Ignore transient fetch hiccup during reconnect
+      }
+    }
+
+    async function refreshPorts() {
+      try {
+        const data = await apiGet("/api/ports");
+        const sel = document.getElementById("portSelect");
+        const prev = sel.value || (appState ? appState.port : "");
+        sel.innerHTML = "";
+        const ports = data.ports || [];
+        if (ports.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "COM16";
+          opt.textContent = "Không tìm thấy cổng COM (thử COM16)";
+          sel.appendChild(opt);
+          return;
+        }
+        for (const p of ports) {
+          const opt = document.createElement("option");
+          opt.value = p.device;
+          const tag = p.transport_label ? ` ★ ${p.transport_label}` : (p.is_esp32p4 ? " ★ ESP32-P4" : "");
+          opt.textContent = `${p.device} — ${p.description}${tag}`;
+          sel.appendChild(opt);
+        }
+        if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+          sel.value = prev;
+        }
+      } catch (e) {
+        appendLocalLog("error", "Không quét được danh sách COM");
+      }
+    }
+
+    async function connectPort() {
+      const port = document.getElementById("portSelect").value || "auto";
+      appendLocalLog("info", `Yêu cầu kết nối ${port}...`);
+      const st = await apiPost("/api/connect", { port });
+      updateUI(st);
+    }
+
+    async function disconnectPort() {
+      const st = await apiPost("/api/disconnect", {});
+      updateUI(st);
+    }
+
+    async function reinitCam() {
+      appendLocalLog("info", "Đang khởi tạo lại camera OV5647...");
+      const res = await apiPost("/api/reinit_cam", {});
+      if (!res.ok) appendLocalLog("error", `Re-init thất bại: ${res.error || ""}`);
+      await refreshStatus();
+    }
+
+    async function setImageMode(mode) {
+      const res = await apiPost("/api/set", { param: "image_mode", value: mode });
+      if (!res.ok) appendLocalLog("error", `Lỗi đổi chế độ ảnh: ${res.error || ""}`);
+      await refreshStatus();
+    }
+
+    async function setPixelFormat(fmt) {
+      appendLocalLog("info", `Đang chuyển định dạng màu sang ${fmt}...`);
+      const res = await apiPost("/api/set_format", { format: fmt });
+      if (!res.ok) appendLocalLog("error", `Lỗi đổi định dạng màu: ${res.error || ""}`);
+      await refreshStatus();
+    }
+
+    async function setResolution(resName) {
+      appendLocalLog("info", `Đang chuyển độ phân giải sang ${resName}...`);
+      const res = await apiPost("/api/set_resolution", { resolution: resName });
+      if (!res.ok) appendLocalLog("error", `Lỗi đổi độ phân giải: ${res.error || ""}`);
+      await refreshStatus();
+    }
+
+    async function toggleStream() {
+      const next = !(appState && appState.stream);
+      const res = await apiPost("/api/stream", { enable: next });
+      if (!res.ok) appendLocalLog("error", `Stream lỗi: ${res.error || ""}`);
+      await refreshStatus();
+    }
+
+    function takeSnapshot() {
+      window.location.href = "/snapshot.jpg";
+    }
+
+    function setZoomMode(mode) {
+      zoomMode = mode;
+      const stage = document.getElementById("stageWrap");
+      stage.classList.toggle("mode-1to1", mode === "1to1");
+      document.getElementById("btnZoomFit").classList.toggle("active", mode === "fit");
+      document.getElementById("btnZoom1to1").classList.toggle("active", mode === "1to1");
+    }
+
+    function toggleFullscreen() {
+      const stage = document.getElementById("stageWrap");
+      if (!document.fullscreenElement) {
+        stage.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    function cycleGrid() {
+      gridMode = (gridMode + 1) % 3;
+      const svg = document.getElementById("gridSvg");
+      const thirds = document.getElementById("gridThirds");
+      const cross = document.getElementById("gridCrosshair");
+      const btn = document.getElementById("btnGrid");
+      if (gridMode === 0) {
+        svg.classList.remove("show");
+        btn.textContent = "⊞ Lưới: Tắt";
+        btn.classList.remove("active");
+      } else if (gridMode === 1) {
+        svg.classList.add("show");
+        thirds.style.display = "";
+        cross.style.display = "none";
+        btn.textContent = "⊞ Lưới: 1/3";
+        btn.classList.add("active");
+      } else {
+        svg.classList.add("show");
+        thirds.style.display = "none";
+        cross.style.display = "";
+        btn.textContent = "⊞ Lưới: Tâm";
+        btn.classList.add("active");
+      }
+    }
+
+    async function resetDefaults() {
+      const res = await apiPost("/api/reset_defaults", {});
+      if (!res.ok) appendLocalLog("error", `Lỗi khôi phục mặc định: ${res.error || ""}`);
+      await refreshStatus();
+    }
+
+    async function refreshPresets() {
+      try {
+        const data = await apiGet("/api/presets");
+        presetsData = data.presets || {};
+        const sel = document.getElementById("presetSelect");
+        const prev = sel.value;
+        sel.innerHTML = "";
+        const keys = Object.keys(presetsData);
+        if (keys.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "(Chưa có preset)";
+          sel.appendChild(opt);
+          return;
+        }
+        for (const name of keys) {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = `${name} (${presetsData[name].updated_at || ""})`;
+          sel.appendChild(opt);
+        }
+        if (prev && presetsData[prev]) sel.value = prev;
+      } catch (e) {}
+    }
+
+    async function savePreset() {
+      const nameEl = document.getElementById("presetName");
+      const name = nameEl.value.trim();
+      if (!name) {
+        appendLocalLog("warn", "Vui lòng nhập tên preset trước khi lưu");
+        return;
+      }
+      const cfg = appState?.info?.config || {};
+      const res = await apiPost("/api/save_preset", { name, config: cfg });
+      if (res.ok) {
+        nameEl.value = "";
+        await refreshPresets();
+        document.getElementById("presetSelect").value = name;
+      }
+    }
+
+    async function applyPreset() {
+      const name = document.getElementById("presetSelect").value;
+      if (!name || !presetsData[name]) return;
+      const cfg = presetsData[name].config || {};
+      const params = appState?.info?.params || {};
+      appendLocalLog("info", `Đang nạp preset '${name}'...`);
+      for (const [k, v] of Object.entries(cfg)) {
+        if (params[k] && params[k].supported) {
+          await apiPost("/api/set", { param: k, value: v });
+        }
+      }
+      await refreshStatus();
+      appendLocalLog("ok", `Đã nạp xong preset '${name}'`);
+    }
+
+    async function deletePreset() {
+      const name = document.getElementById("presetSelect").value;
+      if (!name) return;
+      await apiPost("/api/save_preset", { action: "delete", name });
+      await refreshPresets();
+    }
+
+    // Stream image error auto-recover if still supposed to be streaming
+    document.getElementById("streamImg").addEventListener("error", () => {
+      if (streamAttached && appState?.stream) {
+        setTimeout(() => {
+          if (streamAttached && appState?.stream) {
+            document.getElementById("streamImg").src = "/stream.mjpg?t=" + Date.now();
+          }
+        }, 600);
+      }
+    });
+
+    (async function init() {
+      await refreshPorts();
+      await refreshPresets();
+      await refreshStatus();
+      setInterval(refreshStatus, 500);
+    })();
+  </script>
+</body>
+</html>
